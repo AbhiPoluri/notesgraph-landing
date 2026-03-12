@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>notesgraph — local-first notes with a knowledge graph</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #080808;
+  --surface: #111;
+  --surface2: #161616;
+  --border: #1e1e1e;
+  --border2: #252525;
+  --text: #e8e8e8;
+  --text2: #777;
+  --muted: #3a3a3a;
+  --accent: #7c6af7;
+  --accent-glow: rgba(124,106,247,0.16);
+  --teal: #3ecfca;
+  --teal-glow: rgba(62,207,202,0.12);
+  --amber: #f5a623;
+}
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ── Nav ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 40px; height: 58px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(8,8,8,0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.nav-logo {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14.5px; font-weight: 500; color: var(--text);
+  letter-spacing: -0.02em; text-decoration: none;
+}
+.nav-logo span { color: var(--accent); }
+nav a.nav-cta {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--accent); color: #fff; text-decoration: none;
+  font-size: 13px; font-weight: 500; padding: 7px 16px; border-radius: 6px;
+  transition: opacity 0.15s, transform 0.15s;
+}
+nav a.nav-cta:hover { opacity: 0.88; transform: translateY(-1px); }
+
+/* ── Hero ── */
+.hero {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 58px 24px 0;
+}
+
+/* 3D graph canvas fills the whole hero */
+#globe-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  cursor: grab;
+}
+#globe-canvas:active { cursor: grabbing; }
+
+/* Gradient vignette over canvas edges */
+.hero-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 50%, transparent 30%, var(--bg) 100%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Gradient fade at bottom */
+.hero-fade {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 220px;
+  background: linear-gradient(to bottom, transparent, var(--bg));
+  z-index: 1;
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: rgba(17,17,17,0.7);
+  border: 1px solid var(--border2);
+  backdrop-filter: blur(8px);
+  border-radius: 100px; padding: 5px 14px;
+  font-size: 11.5px; font-weight: 500; color: var(--text2);
+  margin-bottom: 28px; letter-spacing: 0.02em;
+  pointer-events: auto;
+}
+.hero-badge .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--teal); box-shadow: 0 0 7px var(--teal);
+}
+
+.hero h1 {
+  font-size: clamp(44px, 8vw, 78px);
+  font-weight: 700; line-height: 1.06;
+  letter-spacing: -0.045em; max-width: 860px;
+  margin-bottom: 22px;
+}
+.hero h1 .grad {
+  background: linear-gradient(135deg, #a99fff 0%, var(--teal) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero p {
+  font-size: 17px; line-height: 1.65;
+  color: var(--text2); max-width: 500px;
+  margin-bottom: 38px; font-weight: 400;
+}
+
+.hero-actions {
+  display: flex; gap: 12px; flex-wrap: wrap;
+  justify-content: center; pointer-events: auto;
+  margin-bottom: 60px;
+}
+
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--accent); color: #fff; text-decoration: none;
+  font-size: 14px; font-weight: 600; padding: 13px 30px; border-radius: 8px;
+  transition: opacity 0.15s, transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 0 32px rgba(124,106,247,0.3);
+}
+.btn-primary:hover { opacity: 0.9; transform: translateY(-2px); box-shadow: 0 0 48px rgba(124,106,247,0.42); }
+
+.btn-secondary {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(17,17,17,0.7); backdrop-filter: blur(8px);
+  color: var(--text2); text-decoration: none;
+  font-size: 14px; font-weight: 500; padding: 13px 24px; border-radius: 8px;
+  border: 1px solid var(--border2);
+  transition: border-color 0.15s, color 0.15s, transform 0.15s;
+}
+.btn-secondary:hover { border-color: var(--muted); color: var(--text); transform: translateY(-2px); }
+
+/* hint label */
+.drag-hint {
+  position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+  z-index: 2; font-size: 11.5px; color: var(--muted);
+  letter-spacing: 0.06em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px;
+  pointer-events: none;
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+
+/* ── Features ── */
+.section { padding: 100px 24px; max-width: 1100px; margin: 0 auto; }
+.section-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 14px;
+}
+.section-title {
+  font-size: clamp(28px, 4vw, 42px); font-weight: 700;
+  letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 14px;
+}
+.section-sub {
+  font-size: 16px; color: var(--text2); line-height: 1.65;
+  max-width: 500px; margin-bottom: 56px;
+}
+
+.features-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1px; background: var(--border);
+  border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+}
+.feature-card {
+  background: var(--bg); padding: 32px;
+  transition: background 0.2s;
+}
+.feature-card:hover { background: var(--surface); }
+.feature-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 18px; font-size: 18px;
+}
+.icon-purple { background: var(--accent-glow); border: 1px solid rgba(124,106,247,0.2); }
+.icon-teal { background: var(--teal-glow); border: 1px solid rgba(62,207,202,0.2); }
+.icon-amber { background: rgba(245,166,35,0.1); border: 1px solid rgba(245,166,35,0.18); }
+.feature-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; letter-spacing: -0.01em; }
+.feature-card p { font-size: 13.5px; color: var(--text2); line-height: 1.65; }
+
+.wikilink {
+  display: inline-block;
+  background: var(--accent-glow); border: 1px solid rgba(124,106,247,0.22);
+  color: var(--accent); font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; padding: 2px 8px; border-radius: 4px;
+}
+
+/* ── Steps ── */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 36px; }
+.step { display: flex; flex-direction: column; gap: 12px; }
+.step-num {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500;
+  color: var(--accent); background: var(--accent-glow);
+  border: 1px solid rgba(124,106,247,0.22);
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px;
+}
+.step h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.step p { font-size: 13.5px; color: var(--text2); line-height: 1.65; }
+
+/* ── Code ── */
+.code-block {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+  font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.8;
+}
+.code-header {
+  background: var(--surface2); border-bottom: 1px solid var(--border);
+  padding: 10px 18px; display: flex; align-items: center; justify-content: space-between;
+}
+.code-lang { font-size: 11px; color: var(--text2); letter-spacing: 0.06em; }
+.code-body { padding: 22px; }
+.code-body .kw { color: var(--accent); }
+.code-body .str { color: var(--teal); }
+.code-body .comment { color: #3a3a3a; }
+.code-body .fn { color: var(--amber); }
+
+/* ── Divider ── */
+.divider { height: 1px; background: var(--border); max-width: 1100px; margin: 0 auto; }
+
+/* ── CTA ── */
+.cta-section {
+  padding: 120px 24px; text-align: center; position: relative; overflow: hidden;
+}
+.cta-section::before {
+  content: ''; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 600px; height: 300px;
+  background: radial-gradient(ellipse at center, rgba(124,106,247,0.07) 0%, transparent 65%);
+  pointer-events: none;
+}
+.cta-section h2 {
+  font-size: clamp(32px, 5vw, 52px); font-weight: 700; letter-spacing: -0.03em;
+  line-height: 1.12; margin-bottom: 18px;
+  max-width: 560px; margin-left: auto; margin-right: auto;
+}
+.cta-section p { font-size: 16px; color: var(--text2); margin-bottom: 38px; }
+
+/* ── Footer ── */
+footer {
+  border-top: 1px solid var(--border); padding: 32px 40px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+}
+.footer-logo { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #333; }
+.footer-logo span { color: var(--accent); }
+.footer-text { font-size: 12.5px; color: #333; }
+
+@media (max-width: 640px) {
+  nav { padding: 0 20px; }
+  .section { padding: 72px 20px; }
+  footer { padding: 28px 20px; flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <a href="#" class="nav-logo">notes<span>graph</span></a>
+  <a href="https://github.com/AbhiPoluri/notesgraph" target="_blank" class="nav-cta">
+    Download
+    <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 2v7M6.5 9L3.5 6M6.5 9L9.5 6M2 11h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+</nav>
+
+<!-- Hero with 3D graph -->
+<section class="hero">
+  <canvas id="globe-canvas"></canvas>
+  <div class="hero-vignette"></div>
+  <div class="hero-fade"></div>
+
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span class="dot"></span>
+      Local-first &middot; No subscription &middot; Your data stays yours
+    </div>
+    <h1>Notes that<br><span class="grad">think together.</span></h1>
+    <p>A local markdown editor with a live knowledge graph. Link ideas, search semantically, and watch your thinking connect.</p>
+    <div class="hero-actions">
+      <a href="https://github.com/AbhiPoluri/notesgraph" target="_blank" class="btn-primary">
+        Download
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2v8M7 10L4 7M7 10L10 7M2 12h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <a href="#features" class="btn-secondary">
+        See features
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2.5V11.5M7 11.5L3.5 8M7 11.5L10.5 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </div>
+  </div>
+
+  <div class="drag-hint">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="#3a3a3a" stroke-width="1.2"/><path d="M7 4v6M4 7h6" stroke="#3a3a3a" stroke-width="1.2" stroke-linecap="round"/></svg>
+    drag to rotate
+  </div>
+</section>
+
+<!-- Features -->
+<div class="divider"></div>
+<section class="section" id="features">
+  <div class="section-label">Features</div>
+  <h2 class="section-title">Everything you need.<br>Nothing you don't.</h2>
+  <p class="section-sub">Built for thinkers who want a fast, local, zero-cloud notes tool that actually understands how ideas connect.</p>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon icon-purple">✦</div>
+      <h3>Markdown editor</h3>
+      <p>Full markdown support with live preview. Toggle between edit and render. Drag and drop images and files directly.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-teal">⟨⟩</div>
+      <h3>Wikilinks</h3>
+      <p>Link notes with <span class="wikilink">[[note title]]</span> syntax. Connections appear in the graph automatically — no manual setup.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-amber">◎</div>
+      <h3>Knowledge graph</h3>
+      <p>Force-directed graph that visualizes your notes as nodes. Semantic similarity edges connect related notes automatically.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-teal">⊡</div>
+      <h3>Semantic search</h3>
+      <p>Text search plus vector similarity via Ollama. Find notes by meaning, not just keywords. Fully offline.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-purple">⊕</div>
+      <h3>Memory layer</h3>
+      <p>Connects to your local abhimem vector DB so personal memories appear as nodes alongside your notes.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-amber">⊞</div>
+      <h3>WiFi access</h3>
+      <p>Toggle LAN access to use notesgraph from your phone on the same network. Same data, no sync delay.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+<section class="section">
+  <div class="section-label">How it works</div>
+  <h2 class="section-title">Zero setup. Runs locally.</h2>
+  <p class="section-sub">Flask + SQLite backend. All data lives in <code style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--teal);">~/.notesgraph/</code>. No accounts, no cloud.</p>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">01</div>
+      <h3>Run the server</h3>
+      <p>Start notesgraph with one command. Binds to localhost:8766 with optional HTTPS.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">02</div>
+      <h3>Write notes</h3>
+      <p>Create notes in markdown. Use <span class="wikilink">[[wikilinks]]</span> to connect them. Tag, attach, search instantly.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">03</div>
+      <h3>Explore the graph</h3>
+      <p>See every note as a node. Edges appear from wikilinks and semantic similarity — your second brain, visualized.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">04</div>
+      <h3>Access anywhere</h3>
+      <p>Toggle WiFi access to reach notesgraph from your phone on the same network.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+<section class="section">
+  <div class="section-label">Under the hood</div>
+  <h2 class="section-title">Simple stack.</h2>
+  <p class="section-sub">Flask, SQLite, D3, and Ollama for local embeddings. No containers, no build step.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-lang">SHELL</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#333;">server.py</span>
+    </div>
+    <div class="code-body">
+      <div><span class="comment"># local access only</span></div>
+      <div><span class="fn">python3</span> server.py</div>
+      <br>
+      <div><span class="comment"># wifi access for phone</span></div>
+      <div><span class="fn">python3</span> server.py <span class="kw">--wifi</span></div>
+      <br>
+      <div><span class="comment"># https + wifi</span></div>
+      <div><span class="fn">python3</span> server.py <span class="kw">--wifi --https</span></div>
+      <br>
+      <div><span class="comment"># data stays here — always yours</span></div>
+      <div><span class="str">~/.notesgraph/notes.db</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+<section class="cta-section">
+  <h2>Your notes are waiting.</h2>
+  <p>No account needed. Just open the app.</p>
+  <a href="https://github.com/AbhiPoluri/notesgraph" target="_blank" class="btn-primary" style="font-size:15px;padding:14px 36px;">
+    Download notesgraph
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2v10M8 12L5 9M8 12L11 9M2 14h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+</section>
+
+<footer>
+  <span class="footer-logo">notes<span>graph</span></span>
+  <span class="footer-text">local-first &middot; no subscription</span>
+</footer>
+
+<!-- 3D Graph -->
+<script>
+(function() {
+  const canvas = document.getElementById('globe-canvas');
+  const ctx = canvas.getContext('2d');
+
+  // ── Topic clusters ──
+  const CLUSTERS = [
+    { name: 'Machine Learning', color: [124,106,247], labels: ['neural nets','transformers','attention','backprop','loss curves','gradient descent','activation fn','RLHF','fine-tuning','tokenization','embeddings','latent space','diffusion','GAN','VAE','LLM','BERT','GPT','LoRA','quantization'] },
+    { name: 'Research', color: [62,207,202], labels: ['paper notes','citations','hypotheses','experiments','ablations','baselines','benchmarks','datasets','evals','reproduce','literature','survey','arxiv','peer review','lab notebook','findings','methodology','results','discussion','future work'] },
+    { name: 'SFU Courses', color: [245,166,35], labels: ['CMPT 310','CMPT 225','MATH 232','STAT 270','ARCH 285','lecture notes','assignments','midterm prep','final review','study group','office hours','TA notes','syllabus','readings','problem sets','project ideas','exam tips','formulas','proofs','derivations'] },
+    { name: 'Code & Dev', color: [80,200,120], labels: ['python tips','async/await','data structs','algorithms','docker','CI/CD','observability','API design','typescript','react hooks','next.js','prisma','zod','testing','refactor','performance','caching','auth','webhooks','migrations'] },
+    { name: 'Personal', color: [230,100,120], labels: ['daily journal','goals 2026','reflections','habit tracker','fitness log','gratitude','morning pages','weekly review','mood log','sleep log','wins','lessons','intentions','priorities','energy','focus','boundaries','relationships','growth','identity'] },
+    { name: 'Projects', color: [160,130,255], labels: ['Campus AI','notesgraph','StriveSync','Family Tracker','ideas dump','project plan','roadmap','milestones','blockers','decisions','architecture','scope','v1 launch','user feedback','metrics','revenue','growth','pivot','backlog','retrospective'] },
+    { name: 'Reading', color: [90,190,240], labels: ['book notes','reading list','highlights','summaries','Atomic Habits','Deep Work','SICP','Thinking Fast','philosophy','stoicism','Marcus Aurelius','Feynman','Sapiens','Zero to One','annotations','quotes','key ideas','chapter notes','book club','reviews'] },
+    { name: 'Design', color: [255,160,80], labels: ['typography','design system','color theory','grid layout','Figma','components','spacing','hierarchy','contrast','accessibility','dark mode','motion','icons','brand','landing page','UI patterns','wireframes','prototypes','user flows','heuristics'] },
+    { name: 'Finance', color: [100,220,180], labels: ['budgeting','investment','savings','expenses','crypto','ETF','index funds','tax notes','net worth','spending','income','side income','scholarships','bursaries','financial goals','compound interest','TFSA','RRSP','credit','emergency fund'] },
+    { name: 'Ideas', color: [200,150,255], labels: ['shower thoughts','random ideas','startup ideas','inventions','what if','future visions','interesting problems','observations','patterns','analogies','mental models','frameworks','principles','heuristics','questions','curiosities','sparks','connections','aha moments','hunches'] },
+  ];
+
+  const NODE_COUNT = 2000;
+  const RADIUS_FACTOR = 0.42;
+
+  let W, H, R;
+  let nodes = [], edges = [];
+  let rotX = 0.3, rotY = 0;
+  let velX = 0, velY = 0.0006;
+  let isDragging = false;
+  let lastX, lastY;
+  let hoveredNode = null;
+  let animFrame;
+
+  // Spherical to 3D cartesian
+  function spherical(theta, phi) {
+    return {
+      x: R * Math.sin(phi) * Math.cos(theta),
+      y: R * Math.cos(phi),
+      z: R * Math.sin(phi) * Math.sin(theta),
+    };
+  }
+
+  function buildGraph() {
+    nodes = [];
+    edges = [];
+
+    const nClusters = CLUSTERS.length;
+    // Place cluster centers evenly on sphere (Fibonacci)
+    const centers = [];
+    for (let c = 0; c < nClusters; c++) {
+      const phi = Math.acos(1 - 2 * (c + 0.5) / nClusters);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * c;
+      centers.push({ phi, theta });
+    }
+
+    const nodesPerCluster = Math.floor(NODE_COUNT / nClusters);
+    const SPREAD = 0.38; // angular spread in radians
+
+    const clusterStart = [];
+    for (let c = 0; c < nClusters; c++) {
+      clusterStart.push(nodes.length);
+      const cluster = CLUSTERS[c];
+      const center = centers[c];
+      const count = (c === nClusters - 1) ? NODE_COUNT - nodes.length : nodesPerCluster;
+
+      for (let i = 0; i < count; i++) {
+        const isHub = i === 0;
+        const dPhi = isHub ? 0 : (Math.random() - 0.5) * SPREAD * 2;
+        const dTheta = isHub ? 0 : (Math.random() - 0.5) * SPREAD * 2;
+        const phi = Math.max(0.05, Math.min(Math.PI - 0.05, center.phi + dPhi));
+        const theta = center.theta + dTheta;
+        const label = cluster.labels[i % cluster.labels.length];
+        nodes.push({ phi, theta, label, isHub, cluster: c, color: cluster.color, pulse: Math.random() * Math.PI * 2 });
+      }
+    }
+    clusterStart.push(nodes.length);
+
+    // Within-cluster edges: hub connects to many, others connect sparsely
+    for (let c = 0; c < nClusters; c++) {
+      const start = clusterStart[c];
+      const end = clusterStart[c + 1];
+      const hubIdx = start;
+      for (let i = start; i < end; i++) {
+        for (let j = i + 1; j < end; j++) {
+          const isHubEdge = i === hubIdx || j === hubIdx;
+          const prob = isHubEdge ? 0.3 : 0.016;
+          if (Math.random() < prob) edges.push([i, j]);
+        }
+      }
+    }
+
+    // Cross-cluster edges: hub-to-hub + few random cross links
+    for (let a = 0; a < nClusters; a++) {
+      for (let b = a + 1; b < nClusters; b++) {
+        if (Math.random() < 0.75) edges.push([clusterStart[a], clusterStart[b]]);
+        for (let k = 0; k < 4; k++) {
+          const i = clusterStart[a] + 1 + Math.floor(Math.random() * (clusterStart[a+1] - clusterStart[a] - 1));
+          const j = clusterStart[b] + 1 + Math.floor(Math.random() * (clusterStart[b+1] - clusterStart[b] - 1));
+          if (i < nodes.length && j < nodes.length) edges.push([i, j]);
+        }
+      }
+    }
+  }
+
+  // Rotation matrices
+  function rotatePoint(p) {
+    // Rotate around Y axis (rotY)
+    let x = p.x * Math.cos(rotY) + p.z * Math.sin(rotY);
+    let z = -p.x * Math.sin(rotY) + p.z * Math.cos(rotY);
+    let y = p.y;
+    // Rotate around X axis (rotX)
+    let y2 = y * Math.cos(rotX) - z * Math.sin(rotX);
+    let z2 = y * Math.sin(rotX) + z * Math.cos(rotX);
+    return { x, y: y2, z: z2 };
+  }
+
+  function project(p3) {
+    const fov = W * 0.9;
+    const scale = fov / (fov + p3.z * 0.6);
+    return {
+      x: W / 2 + p3.x * scale,
+      y: H / 2 + p3.y * scale,
+      scale,
+      z: p3.z,
+    };
+  }
+
+  function getNodePos(node) {
+    const raw = spherical(node.theta, node.phi);
+    const rotated = rotatePoint(raw);
+    return project(rotated);
+  }
+
+  function resize() {
+    W = canvas.offsetWidth;
+    H = canvas.offsetHeight;
+    canvas.width = W * devicePixelRatio;
+    canvas.height = H * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+    R = Math.min(W, H) * RADIUS_FACTOR;
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+
+    // Compute projected positions
+    const projected = nodes.map(n => getNodePos(n));
+
+    // Draw edges — batch within-cluster by cluster color, then hub edges on top
+    // Group within-cluster non-hub edges by cluster
+    const clusterEdgePaths = new Map();
+    const hubEdges = [];
+
+    for (const [i, j] of edges) {
+      const a = projected[i], b = projected[j];
+      const avgZ = (a.z + b.z) / 2;
+      const vis = (avgZ + R) / (R * 2);
+      if (vis < 0.42) continue;
+
+      const ni = nodes[i], nj = nodes[j];
+      const isHubEdge = ni.isHub || nj.isHub;
+      const sameCluster = ni.cluster === nj.cluster;
+
+      if (isHubEdge || !sameCluster) {
+        hubEdges.push([i, j, vis]);
+      } else {
+        const c = ni.cluster;
+        if (!clusterEdgePaths.has(c)) clusterEdgePaths.set(c, []);
+        clusterEdgePaths.get(c).push([a.x, a.y, b.x, b.y]);
+      }
+    }
+
+    // Draw within-cluster edges per cluster color
+    ctx.lineWidth = 0.45;
+    for (const [c, segs] of clusterEdgePaths) {
+      const [cr, cg, cb] = CLUSTERS[c].color;
+      ctx.beginPath();
+      for (const [ax, ay, bx, by] of segs) {
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+      }
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},0.13)`;
+      ctx.stroke();
+    }
+
+    // Draw hub / cross-cluster edges
+    ctx.lineWidth = 1.0;
+    for (const [i, j, vis] of hubEdges) {
+      const a = projected[i], b = projected[j];
+      const ni = nodes[i], nj = nodes[j];
+      const [cr, cg, cb] = ni.isHub ? ni.color : nj.color;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},${vis * 0.45})`;
+      ctx.stroke();
+    }
+
+    // Sort by z for painter's algorithm
+    const sorted = projected.map((p, i) => ({ p, i })).sort((a, b) => a.p.z - b.p.z);
+
+    for (const { p, i } of sorted) {
+      const node = nodes[i];
+      const visibility = (p.z + R) / (R * 2); // 0 = back, 1 = front
+      if (visibility < 0.05) continue;
+
+      const isHovered = hoveredNode === i;
+      const baseRadius = node.isHub ? 5.5 : 3;
+      const nodeR = baseRadius * p.scale * (isHovered ? 1.5 : 1);
+      const alpha = 0.2 + visibility * 0.8;
+
+      const [cr, cg, cb] = node.color || [100, 100, 120];
+
+      if (node.isHub) {
+        // Pulse glow
+        const pulse = 0.5 + 0.5 * Math.sin(t * 0.002 + node.pulse);
+        const glowR = nodeR * (2.8 + pulse * 1.5);
+        const grd = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowR);
+        grd.addColorStop(0, `rgba(${cr},${cg},${cb},${alpha * 0.4})`);
+        grd.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+        ctx.fillStyle = grd;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, nodeR, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${Math.min(255,cr+60)},${Math.min(255,cg+60)},${Math.min(255,cb+60)},${alpha * 0.5})`;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, nodeR, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha * 0.55})`;
+        ctx.fill();
+      }
+
+      // Label on hover or hub nodes that are front-facing
+      if (isHovered || (node.isHub && visibility > 0.6)) {
+        ctx.font = `${isHovered ? 500 : 400} ${isHovered ? 12 : 10}px Inter, sans-serif`;
+        ctx.fillStyle = isHovered
+          ? `rgba(232,232,232,${alpha})`
+          : `rgba(120,120,140,${alpha * 0.85})`;
+        ctx.textAlign = 'center';
+        ctx.fillText(node.label, p.x, p.y - nodeR - 6);
+      }
+    }
+  }
+
+  function loop(t) {
+    if (!isDragging) {
+      rotY += velY;
+      rotX += velX;
+      velX *= 0.98;
+      velY = velY * 0.998 + 0.0006 * (1 - Math.abs(velY) / 0.002);
+    }
+    draw(t);
+    animFrame = requestAnimationFrame(loop);
+  }
+
+  // Mouse/touch interaction
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    isDragging = true;
+    const pos = getPos(e);
+    lastX = pos.x; lastY = pos.y;
+    velX = 0; velY = 0;
+  });
+  canvas.addEventListener('touchstart', e => {
+    isDragging = true;
+    const pos = getPos(e);
+    lastX = pos.x; lastY = pos.y;
+    velX = 0; velY = 0;
+  }, { passive: true });
+
+  canvas.addEventListener('mousemove', e => {
+    const pos = getPos(e);
+    if (isDragging) {
+      const dx = pos.x - lastX;
+      const dy = pos.y - lastY;
+      velY = dx * 0.005;
+      velX = dy * 0.005;
+      rotY += dx * 0.005;
+      rotX += dy * 0.005;
+      lastX = pos.x; lastY = pos.y;
+    }
+    // Hover detection
+    const projected = nodes.map(n => getNodePos(n));
+    let closest = -1, closestDist = 20;
+    for (let i = 0; i < projected.length; i++) {
+      const p = projected[i];
+      const d = Math.hypot(pos.x - p.x, pos.y - p.y);
+      if (d < closestDist) { closestDist = d; closest = i; }
+    }
+    hoveredNode = closest;
+  });
+  canvas.addEventListener('touchmove', e => {
+    if (!isDragging) return;
+    const pos = getPos(e);
+    const dx = pos.x - lastX;
+    const dy = pos.y - lastY;
+    velY = dx * 0.005;
+    velX = dy * 0.005;
+    rotY += dx * 0.005;
+    rotX += dy * 0.005;
+    lastX = pos.x; lastY = pos.y;
+  }, { passive: true });
+
+  window.addEventListener('mouseup', () => { isDragging = false; });
+  window.addEventListener('touchend', () => { isDragging = false; });
+
+  window.addEventListener('resize', () => {
+    resize();
+  });
+
+  // Init
+  resize();
+  buildGraph();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
